@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/codefly-dev/core/localsource"
+
 	builderv1 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v1"
 	"golang.org/x/mod/modfile"
 )
@@ -63,14 +65,18 @@ func resolvePackageGoToolchain(ctx context.Context, source, goWork string) (stri
 // Resolve the declared package with Go itself. Cross builds must mount the
 // enclosing module, not just a nested main directory with no go.mod or imports.
 func resolvePackageSource(ctx context.Context, source string, target *builderv1.PackageTarget, goWork string) (root, entry string, err error) {
+	source, err = filepath.EvalSymlinks(source)
+	if err != nil {
+		return "", "", err
+	}
 	command := exec.CommandContext(ctx, "go", "list", "-mod=readonly", "-json", ".")
 	command.Dir = source
-	command.Env = hostGoEnvironment(goWork, "CGO_ENABLED=1", "GOOS="+target.GetOs(), "GOARCH="+target.GetArchitecture())
+	command.Env = hostGoEnvironment(goWork, "PWD="+source, "CGO_ENABLED=1", "GOOS="+target.GetOs(), "GOARCH="+target.GetArchitecture())
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	payload, err := command.Output()
 	if err != nil {
-		return "", "", fmt.Errorf("resolve Go package source: %w: %s", err, strings.TrimSpace(stderr.String()))
+		return "", "", fmt.Errorf("resolve Go package at %s with GOWORK=%s: %w: %s", source, goWork, err, strings.TrimSpace(stderr.String()))
 	}
 	var pkg struct {
 		Name   string
@@ -112,6 +118,17 @@ func resolvePackageSource(ctx context.Context, source string, target *builderv1.
 // same call describes and its runtime builds. A declaration no go.work backs
 // is refused, because the pinned graph in its place is another program.
 func packageGoWork(ctx context.Context, source string, withWorkspace bool) (string, error) {
+	selection, err := localsource.FromEnv(ctx)
+	if err != nil {
+		return "", err
+	}
+	if selection != nil {
+		physical, err := filepath.EvalSymlinks(source)
+		if err != nil {
+			return "", err
+		}
+		return selection.GoWorkspace(ctx, physical)
+	}
 	if prepared := goWorkMode(); prepared != "off" || os.Getenv("GOWORK") != "" || !withWorkspace {
 		return prepared, nil
 	}

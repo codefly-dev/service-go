@@ -103,6 +103,9 @@ func TestPackageWithoutAPreparedGoWorkIsThePinnedGraph(t *testing.T) {
 // declaration cannot be honoured, and packaging the pinned graph in its place
 // would ship a different program under the same name: refuse, naming both.
 func TestPackageGoWorkSelection(t *testing.T) {
+	t.Setenv("CODEFLY_LOCAL_SOURCE_ROOT", "")
+	t.Setenv("CODEFLY_LOCAL_SOURCE_BRANCH", "")
+
 	source, goWork := writeGoWorkFixture(t)
 	standalone, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -249,5 +252,44 @@ func TestPackageRealCrossGoWork(t *testing.T) {
 	err = packageGoBinary(ctx, source, filepath.Join(root, "out", "pinned"), target, "off")
 	if err == nil || !strings.Contains(err.Error(), "example.test/sibling") {
 		t.Fatalf("pinned graph must refuse the workspace-only sibling, got: %v", err)
+	}
+}
+
+// A selected branch overrides both an explicit "off" and a service whose
+// published manifest normally builds with the pinned graph.
+func TestPackageGoWorkUsesSelectedSources(t *testing.T) {
+	source, _ := writeGoWorkFixture(t)
+	root := filepath.Dir(source)
+	for _, repo := range []string{"agent", "sibling"} {
+		dir := filepath.Join(root, repo)
+		for _, args := range [][]string{{"init", "-qb", "feature"}, {"remote", "add", "origin", "https://github.com/example/" + repo}, {"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "base"}} {
+			cmd := exec.CommandContext(t.Context(), "git", args...)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatal(err, string(out))
+			}
+		}
+	}
+	t.Setenv("CODEFLY_LOCAL_SOURCE_ROOT", root)
+	t.Setenv("CODEFLY_LOCAL_SOURCE_BRANCH", "feature")
+	t.Setenv("GOWORK", "off")
+	linked := filepath.Join(t.TempDir(), "code")
+	if err := os.Symlink(source, linked); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PWD", linked)
+	source = linked
+	goWork, err := packageGoWork(t.Context(), source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "agent")
+	target := &builderv1.PackageTarget{Os: runtime.GOOS, Architecture: runtime.GOARCH}
+	if err = packageGoBinary(t.Context(), source, dest, target, goWork); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(t.Context(), dest).CombinedOutput()
+	if err != nil || string(out) != "from-workspace\n" {
+		t.Fatal(err, string(out))
 	}
 }

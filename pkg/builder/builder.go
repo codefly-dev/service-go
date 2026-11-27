@@ -388,7 +388,11 @@ func (s *Builder) Package(ctx context.Context, req *builderv1.PackageRequest) (*
 		return s.Builder.PackageError(fmt.Errorf("create package output: %w", err))
 	}
 
-	goWork, err := packageGoWork(ctx, s.Service.SourceLocation, s.Settings.WithWorkspace)
+	sourceDir, err := filepath.EvalSymlinks(s.Service.SourceLocation)
+	if err != nil {
+		return s.Builder.PackageError(err)
+	}
+	goWork, err := packageGoWork(ctx, sourceDir, s.Settings.WithWorkspace)
 	if err != nil {
 		return s.Builder.PackageError(err)
 	}
@@ -399,7 +403,7 @@ func (s *Builder) Package(ctx context.Context, req *builderv1.PackageRequest) (*
 			return s.Builder.PackageError(fmt.Errorf("create target output: %w", err))
 		}
 		destination := filepath.Join(destinationDirectory, artifactName)
-		if err := packageGoBinary(ctx, s.Service.SourceLocation, destination, target, goWork); err != nil {
+		if err := packageGoBinary(ctx, sourceDir, destination, target, goWork); err != nil {
 			return s.Builder.PackageError(err)
 		}
 		digest, err := packageFileSHA256(destination)
@@ -416,8 +420,8 @@ func (s *Builder) Package(ctx context.Context, req *builderv1.PackageRequest) (*
 	}
 
 	if req.GetIncludeSbom() {
-		source, err := sbom.GolangWithOptions(ctx, s.Service.SourceLocation, sbom.GolangOptions{
-			UseWorkspace: s.Settings.WithWorkspace,
+		source, err := sbom.GolangWithOptions(ctx, sourceDir, sbom.GolangOptions{
+			WorkspaceFile: goWork,
 		})
 		if err != nil {
 			return s.Builder.PackageError(fmt.Errorf("generate package SBOM: %w", err))
@@ -541,6 +545,7 @@ func packageNativeGoBinary(ctx context.Context, source, entry, destination strin
 	command := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", destination, entry)
 	command.Dir = source
 	command.Env = hostGoEnvironment(goWork,
+		"PWD="+source,
 		"CGO_ENABLED=1",
 		"GOOS="+target.GetOs(),
 		"GOARCH="+target.GetArchitecture(),
