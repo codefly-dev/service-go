@@ -11,6 +11,7 @@ import (
 	"github.com/codefly-dev/core/resources"
 	golanghelpers "github.com/codefly-dev/core/runners/golang"
 	"github.com/codefly-dev/core/wool"
+	gobuilder "github.com/codefly-dev/service-go/pkg/builder"
 )
 
 // TestManifestGuardRender renders the plugin's deployment templates through the
@@ -63,7 +64,11 @@ func TestManifestGuardRender(t *testing.T) {
 		}},
 	}
 
-	response, err := golanghelpers.DeployGoKubernetes(ctx, builder, req, manager, deploymentFS)
+	// The same parameters the production Deploy renders with.
+	response, err := golanghelpers.DeployGoKubernetes(ctx, builder, req, manager, deploymentFS,
+		func(deployment *services.KustomizeDeployment) {
+			deployment.Parameters = gobuilder.NewDeploymentParameters()
+		})
 	if err != nil {
 		t.Fatalf("render manifest bundle: %v", err)
 	}
