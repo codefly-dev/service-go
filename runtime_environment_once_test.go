@@ -25,6 +25,17 @@ func TestStartedProcessReceivesEachConfigurationVariableOnce(t *testing.T) {
 	if !languages.HasGoRuntime(nil) {
 		t.Skip("native go toolchain not available")
 	}
+	// When Codefly runs this suite the test binary is itself a service process
+	// and holds CODEFLY__ variables of its own. They are the suite's, not ones
+	// this runtime put on the runner environment, so the test starts without.
+	for _, entry := range os.Environ() {
+		if key, value, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "CODEFLY__") {
+			if err := os.Unsetenv(key); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Setenv(key, value) })
+		}
+	}
 	ctx := t.Context()
 	ws := t.TempDir()
 	write(t, filepath.Join(ws, "service.codefly.yaml"), serviceConfig)
