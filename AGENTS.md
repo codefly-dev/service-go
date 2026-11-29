@@ -13,6 +13,17 @@ server, or templating mechanics — those are `codefly-dev/core`, pinned in
 the change you need belongs to core, the CLI, or a specialization, it gets made
 there.
 
+## How you build here
+
+1. What a person exercises is a composed service started by `codefly run
+   service`, never a hand-written server or a launcher.
+2. Code generated from a contract comes from `codefly generate`.
+3. Never hardcode an address, port, DSN, credential or host name; the SDK and
+   the CLI resolve each one.
+4. Local first, from the lowest level, and no pull request until the change is
+   validated on an environment.
+5. No test starts a Kubernetes cluster.
+
 ## How to behave
 
 Fleet standard — [handbook#68](https://github.com/obin-ai/handbook/issues/68).
@@ -28,10 +39,7 @@ it was seen rather than where it lives.
   existing seam answered, and your reason for its placement is that a
   convenient loop was already there rather than that the responsibility belongs
   to it.
-- **Build the simplest thing that works; size is the signal.** A coding task's
-  budget is about **500 hand-written lines** — generated output does not count,
-  tests count apart — and past **2,000** the change has become a second system,
-  so **stop and ask the user** instead of finishing it. Two tells, checkable
+- **Build the simplest thing that works.** Two tells that a change is not it, checkable
   before the code exists: you cannot name the one responsibility the change
   adds, and it is growing to make the end goal pass rather than to put a
   behaviour where it belongs. Wanting it to work licenses no means to get
@@ -81,7 +89,7 @@ go vet ./...            # CI: Vet
 
 | Suite | Opt in with | Needs |
 | --- | --- | --- |
-| `TestPackageRealCGO` (`./pkg/builder`) | `SERVICE_GO_PACKAGE_TESTS=required` | Docker |
+| `TestPackageRealCGO`, `TestPackageRealCrossGoWork` (`./pkg/builder`) | `SERVICE_GO_PACKAGE_TESTS=required` | Docker |
 | `TestManifestGuardRender` (root) | `CODEFLY_MANIFEST_*` (see below) | — |
 | `./pkg/runtime` nix integration | — | a sibling `core` checkout for `runners/base/testdata` |
 
@@ -142,6 +150,16 @@ rather than re-deriving from `go list`.
 - **The archive name is a contract with core's downloader**
   (`service-{name}_{version}_{os}_{arch}.tar.gz`). Renaming it breaks install,
   not CI.
+- **`Builder.Package` builds one module graph, and never a quieter one.**
+  `packageGoWork` settles it once per call: the `GOWORK` the caller prepared
+  (the CLI binds a local build's `go.work`, and sets `off` for standalone CI),
+  else the `go.work` Go discovers for a `with-workspace` service, else the
+  pinned graph. Native and cross targets build the same one — the cross
+  toolchain container is given the `go.work` and each member at its own path —
+  so a `go.work` → core checkout links that checkout in every artifact. A
+  workspace that cannot be honoured is an error naming it; forcing
+  `GOWORK=off` in its place once shipped the published core under a local
+  build's name with no error.
 - **A start must say what it ran.** `Runtime.Start` reports the executable it
   built and launched (`runtime-started-artifact/v1`), and `pkg/service`
   advertises the capability because it does. A native `codefly run` approves

@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	"github.com/codefly-dev/core/agents/services"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	builderv0 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	builderv1 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v1"
 	"github.com/codefly-dev/core/resources"
 	"github.com/codefly-dev/core/wool"
+	gobuilder "github.com/codefly-dev/service-go/pkg/builder"
 	"gopkg.in/yaml.v3"
 )
 
@@ -29,7 +30,7 @@ const hostileEnvironmentValue = "{\"documents\":{\"path\":\"C:\\\\data\"}}\nseco
 // value with nothing to escape must still render exactly as it always did.
 func TestEnvironmentValuesRenderAsEscapedYAMLScalars(t *testing.T) {
 	values := services.EnvironmentMap{"HOSTILE": hostileEnvironmentValue, "PLAIN": "abc"}
-	overlay := renderEnvironmentValues(t, values, nil)
+	overlay := renderEnvironmentValues(t, values, gobuilder.NewDeploymentParameters())
 	for _, manifest := range []string{"configmap.yaml", "secret.yaml"} {
 		t.Run(manifest, func(t *testing.T) {
 			rendered, err := os.ReadFile(filepath.Join(overlay, manifest))
@@ -78,13 +79,13 @@ func renderEnvironmentValues(t *testing.T, values services.EnvironmentMap, param
 	base.Builder = builder
 
 	destination := t.TempDir()
-	deployment := &builderv0.KubernetesDeployment{
+	deployment := &builderv1.KubernetesDeployment{
 		Namespace:   "codefly-test",
 		Destination: destination,
-		Profile:     builderv0.KubernetesOutputProfile_KUBERNETES_OUTPUT_PROFILE_EPHEMERAL_LOCAL_APPLY_V1,
+		Profile:     builderv1.KubernetesOutputProfile_KUBERNETES_OUTPUT_PROFILE_EPHEMERAL_LOCAL_APPLY_V1,
 	}
 	params := services.DeploymentParameters{ConfigMap: values, SecretMap: values, Parameters: parameters}
-	if err := builder.KustomizeDeploy(ctx, &basev0.Environment{Name: "test"}, deployment, deploymentFS, params); err != nil {
+	if err := builder.KustomizeDeploy(ctx, &basev1.Environment{Name: "test"}, deployment, deploymentFS, params); err != nil {
 		t.Fatalf("render kustomize templates: %v", err)
 	}
 	return filepath.Join(destination, "overlays", "test")

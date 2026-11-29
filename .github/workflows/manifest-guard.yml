@@ -5,4 +5,4 @@ on:
     branches: [ main ]
 jobs:
   manifest-guard:
-    uses: codefly-dev/.github/.github/workflows/plugin-manifest-guard.yml@aa2b11b43d815ce1195ca881e686f5475c19362a # checksum metadata and Go binding coverage (#11, #12)
+    uses: codefly-dev/.github/.github/workflows/plugin-manifest-guard.yml@641ce489bc89349c6abceace6119b0120577e2c7 # v1 builder contract
