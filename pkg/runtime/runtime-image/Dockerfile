@@ -15,12 +15,21 @@ FROM ${GO_IMAGE} AS runtime
 # downloading a toolchain first.
 ENV GOTOOLCHAIN=local
 
+# busybox, busybox-binsh, ssl_client, libcrypto3 and libssl3 are already in the
+# base image; they are named so the base's revisions (busybox 1.37.0-r30,
+# OpenSSL 3.5.9-r0) are replaced by the ones that fix CVE-2026-140044,
+# CVE-2026-107494 and CVE-2026-124709.
 RUN apk add --no-cache \
     bash=5.3.3-r1 \
+    busybox=1.37.0-r31 \
+    busybox-binsh=1.37.0-r31 \
     curl=8.23.0-r0 \
     git=2.52.1-r0 \
     jq=1.8.2-r0 \
+    libcrypto3=3.5.10-r0 \
+    libssl3=3.5.10-r0 \
     procps-ng=4.0.5-r0 \
+    ssl_client=1.37.0-r31 \
     tzdata=2026f-r0 && \
     rm -f /var/log/apk.log
 
