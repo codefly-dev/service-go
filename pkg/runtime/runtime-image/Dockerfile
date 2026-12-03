@@ -19,6 +19,12 @@ ENV GOTOOLCHAIN=local
 # base image; they are named so the base's revisions (busybox 1.37.0-r30,
 # OpenSSL 3.5.9-r0) are replaced by the ones that fix CVE-2026-140044,
 # CVE-2026-107494 and CVE-2026-124709.
+#
+# Upgrading busybox runs its post-upgrade script, which adds the klogd account,
+# and adduser stamps /etc/shadow with the day it ran (days since the epoch).
+# Left there, the image digest would change at every UTC midnight and the
+# lock could never hold. The sed clears that field, which is how the base
+# image's own accounts are recorded (no password ageing).
 RUN apk add --no-cache \
     bash=5.3.3-r1 \
     busybox=1.37.0-r31 \
@@ -31,6 +37,7 @@ RUN apk add --no-cache \
     procps-ng=4.0.5-r0 \
     ssl_client=1.37.0-r31 \
     tzdata=2026f-r0 && \
+    sed -i -E 's/^([^:]*:[^:]*):[0-9]+:/\1::/' /etc/shadow && \
     rm -f /var/log/apk.log
 
 LABEL org.opencontainers.image.source="https://github.com/codefly-dev/service-go"
