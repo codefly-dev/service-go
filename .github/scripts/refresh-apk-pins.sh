@@ -84,12 +84,15 @@ done < <(
 names=()
 for pin in "${pinned[@]}"; do names+=("${pin%%=*}"); done
 
-# One container for the whole set: `apk policy` lists each package's available
-# versions newest first, and the newest is the only one the index still serves.
+# One container for the whole set: `apk policy` lists each package's versions
+# with where each comes from. The version asked for is the first one a
+# repository serves, not the first one listed: for a package the base image
+# already ships, the first entry is the installed revision
+# (lib/apk/db/installed), which is exactly the one a pin exists to replace.
 resolved="$(docker run --rm --entrypoint sh "$base" -c "
   apk update >/dev/null 2>&1 || exit 1
   for name in ${names[*]}; do
-    version=\$(apk policy \"\$name\" 2>/dev/null | sed -n '2s/^[[:space:]]*\(.*\):\$/\1/p')
+    version=\$(apk policy \"\$name\" 2>/dev/null | awk '/^  [^ ].*:\$/ {v=\$1; sub(/:\$/, \"\", v)} /:\\/\\// {print v; exit}')
     printf '%s %s\n' \"\$name\" \"\$version\"
   done
 ")"

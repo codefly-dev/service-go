@@ -1,7 +1,7 @@
 {
   "name": "ghcr.io/codefly-dev/service-go-runtime",
   "tag": "go1.27.4-alpine3.23",
-  "digest": "sha256:051b0d56540a71ae2ab53caffadacb9b7cc83e829ee3c92f6b8d93cea457c1b8",
+  "digest": "sha256:a85e65e3934b6336e23eef5c42a7423c0f3ec0193cdeaad5291b40c6b89f9ff0",
   "platforms": [
     "linux/amd64",
     "linux/arm64"
