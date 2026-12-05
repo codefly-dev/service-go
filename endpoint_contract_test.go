@@ -1,7 +1,7 @@
 package main
 
 import (
-	"net"
+	agenttesting "github.com/codefly-dev/core/agents/testing"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,27 +15,15 @@ import (
 	goruntime "github.com/codefly-dev/service-go/pkg/runtime"
 	goservice "github.com/codefly-dev/service-go/pkg/service"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func grpcRuntimeClient(t *testing.T) runtimev1.RuntimeClient {
 	t.Helper()
 	rt := goruntime.New(goservice.New(agent))
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := grpc.NewServer()
-	runtimev1.RegisterRuntimeServer(server, rt)
-	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(server.Stop)
-	conn, err := grpc.NewClient(listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	client := runtimev1.NewRuntimeClient(conn)
-	return client
+	conn := agenttesting.GRPCConnection(t, func(server grpc.ServiceRegistrar) {
+		runtimev1.RegisterRuntimeServer(server, rt)
+	})
+	return runtimev1.NewRuntimeClient(conn)
 }
 
 func TestRuntimeRefusesInvalidEndpointContract(t *testing.T) {

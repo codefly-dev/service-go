@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
+	"github.com/codefly-dev/core/readiness"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,19 +79,20 @@ func TestGeneratedServiceRunsAtResolvedAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { cancel(); _ = run.Wait() }()
-	client := &http.Client{Timeout: time.Second}
+	probe := resources.Probe{Kind: resources.ProbeKindHTTP, Path: "/health", Statuses: []string{"200"}, Timeout: "1s"}
+	wire, err := probe.Proto(endpoint.API)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requirement := &resources.ReadinessRequirement{Probe: wire, Endpoint: endpoint.Name, API: endpoint.API}
 	for {
-		response, err := client.Get("http://" + address + "/health")
-		if err == nil {
-			response.Body.Close()
-			if response.StatusCode != http.StatusOK {
-				t.Fatalf("health = %d", response.StatusCode)
-			}
+		result := readiness.Check(ctx, requirement, readiness.Target{Address: address})
+		if result.GetOutcome() == basev1.ProbeOutcome_PROBE_OUTCOME_PASSED {
 			break
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || result.GetFailureKind() == basev1.ProbeFailureKind_PROBE_FAILURE_KIND_UNEXPECTED_STATUS {
 			data, _ := os.ReadFile(output.Name())
-			t.Fatalf("scaffold did not listen at resolved address: %v\n%s", err, data)
+			t.Fatalf("scaffold health check failed: %v\n%s", result, data)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

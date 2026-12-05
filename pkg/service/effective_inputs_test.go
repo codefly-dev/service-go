@@ -4,9 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	agenttesting "github.com/codefly-dev/core/agents/testing"
 	runtimev1 "github.com/codefly-dev/core/generated/go/codefly/services/runtime/v1"
 	goruntime "github.com/codefly-dev/service-go/pkg/runtime"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,9 +24,7 @@ import (
 	goservice "github.com/codefly-dev/service-go/pkg/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
-	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -68,19 +66,9 @@ func inputService(t *testing.T) (*goservice.Service, string) {
 
 func inputClient(t *testing.T, svc agent.AgentServer) agent.AgentClient {
 	t.Helper()
-	listener := bufconn.Listen(1024 * 1024)
-	server := grpc.NewServer()
-	agent.RegisterAgentServer(server, svc)
-	go func() {
-		if err := server.Serve(listener); err != nil {
-			t.Errorf("serve: %v", err)
-		}
-	}()
-	conn, err := grpc.NewClient("passthrough:///agent", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close(); server.Stop(); listener.Close() })
+	conn := agenttesting.GRPCConnection(t, func(server grpc.ServiceRegistrar) {
+		agent.RegisterAgentServer(server, svc)
+	})
 	return agent.NewAgentClient(conn)
 }
 
