@@ -124,10 +124,12 @@ func TestInitRecordsFixtureAndOverrides(t *testing.T) {
 	rt := goruntime.New(svc)
 	rt.RunnerEnvironment = runner
 
+	endpoint := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(endpoint.Close)
 	if _, err := rt.Init(context.Background(), &runtimev1.InitRequest{
 		ProposedNetworkMappings: []*basev1.NetworkMapping{{
 			Endpoint:  &basev1.Endpoint{Module: "example", Service: "worker", Name: "http", Api: "http"},
-			Instances: []*basev1.NetworkInstance{{Address: "http://127.0.0.1:12345", Access: resources.NewNativeNetworkAccess()}},
+			Instances: []*basev1.NetworkInstance{{Address: endpoint.URL, Access: resources.NewNativeNetworkAccess()}},
 		}},
 		Fixture:   "dev-admin",
 		Overrides: map[string]string{"CODEFLY__API_CONSUMES": "billing"},
@@ -138,7 +140,7 @@ func TestInitRecordsFixtureAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("environment variables: %v", err)
 	}
-	if got := envValue(t, envs, "CODEFLY__ENDPOINT__EXAMPLE__WORKER__HTTP__HTTP"); got != "http://127.0.0.1:12345" {
+	if got := envValue(t, envs, "CODEFLY__ENDPOINT__EXAMPLE__WORKER__HTTP__HTTP"); got != endpoint.URL {
 		t.Errorf("own endpoint = %q; declared address must reach the user process", got)
 	}
 	if got := envValue(t, envs, "CODEFLY__FIXTURE"); got != "dev-admin" {

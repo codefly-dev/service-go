@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"net"
+	agenttesting "github.com/codefly-dev/core/agents/testing"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +21,6 @@ import (
 	gobuilder "github.com/codefly-dev/service-go/pkg/builder"
 	goservice "github.com/codefly-dev/service-go/pkg/service"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -284,27 +283,9 @@ func write(t *testing.T, path, content string) {
 
 func grpcBuilderClient(t *testing.T, b *gobuilder.Builder, options ...grpc.ServerOption) *services.BuilderAgent {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := grpc.NewServer(options...)
-	builderv1.RegisterBuilderServer(server, b)
-	go func() {
-		if err := server.Serve(listener); err != nil {
-			t.Errorf("serve builder: %v", err)
-		}
-	}()
-	t.Cleanup(server.Stop)
-	conn, err := grpc.NewClient(listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := conn.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	conn := agenttesting.GRPCConnection(t, func(server grpc.ServiceRegistrar) {
+		builderv1.RegisterBuilderServer(server, b)
+	}, options...)
 	return services.NewBuilderAgentClient(conn)
 }
 
