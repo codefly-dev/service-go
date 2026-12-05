@@ -3,7 +3,7 @@ module codefly-base
 go 1.27.4
 
 require (
-	github.com/codefly-dev/core v0.19.43
+	github.com/codefly-dev/core v0.20.3
 	github.com/codefly-dev/sdk-go v0.4.5-0.20261125191637-e78571827fe5
 )
 
